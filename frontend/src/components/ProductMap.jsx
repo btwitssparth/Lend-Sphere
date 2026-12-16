@@ -49,10 +49,14 @@ const ProductMap = ({ products }) => {
     const { isDarkMode } = useTheme();
     const defaultCenter = [19.0760, 72.8777]; // Mumbai
 
+    // CARTO basemaps require an API key.
+    // Set VITE_CARTO_API_KEY in the frontend environment (local .env and Vercel).
+    const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY;
+
     // Dynamic Map Tiles based on Light/Dark Mode
-    const tileUrl = isDarkMode 
-        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" // Sleek Dark Map
-        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"; // Clean Light Map
+    const tileUrl = isDarkMode
+        ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${cartoApiKey}` // Sleek Dark Map
+        : `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${cartoApiKey}`; // Clean Light Map
 
     return (
         <div className="w-full h-[600px] rounded-3xl overflow-hidden shadow-sm border border-zinc-200 dark:border-zinc-800 relative z-0 group">
