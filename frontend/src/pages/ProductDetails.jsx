@@ -8,10 +8,11 @@ import { useAuth } from '../Context/AuthContext';
 import { 
     MapPin, User, ShieldCheck, Tag, ArrowLeft, Edit, Trash2, 
     Calendar, AlertCircle, Star, Heart, CheckCircle2, Clock, 
-    Info, MessageCircle, Share2, Layers
+    Info, MessageCircle, Share2, Layers, Navigation, Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { reverseGeocode } from '../utils/reverseGeocode';
 
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -38,6 +39,7 @@ const ProductDetails = () => {
     const [bookingLoading, setBookingLoading] = useState(false);
     const [bookingError, setBookingError] = useState('');
     const [renterAddress, setRenterAddress] = useState("");
+    const [locatingRenter, setLocatingRenter] = useState(false);
 
     useEffect(() => {
         const fetchDetails = async () => {
@@ -142,6 +144,46 @@ const ProductDetails = () => {
                 toast.error("Failed to delete product");
             }
         }
+    };
+
+    const handleGetRenterLocation = () => {
+        if (!navigator.geolocation) {
+            toast.error("Geolocation is not supported by your browser.");
+            return;
+        }
+
+        setLocatingRenter(true);
+        const toastId = toast.loading("Getting your location...");
+
+        navigator.geolocation.getCurrentPosition(
+            async ({ coords }) => {
+                try {
+                    const address = await reverseGeocode(coords.latitude, coords.longitude);
+
+                    if (address) {
+                        setRenterAddress(address);
+                        toast.success("Delivery address updated.", { id: toastId });
+                    } else {
+                        toast.error("Couldn't identify your address. Please enter it manually.", { id: toastId });
+                    }
+                } catch (error) {
+                    console.error("Could not reverse geocode renter location:", error);
+                    toast.error("Couldn't fetch your address. Please enter it manually.", { id: toastId });
+                } finally {
+                    setLocatingRenter(false);
+                }
+            },
+            (error) => {
+                const message = error.code === error.PERMISSION_DENIED
+                    ? "Location permission was denied. Please allow access or enter your address manually."
+                    : error.code === error.TIMEOUT
+                        ? "Location request timed out. Please try again."
+                        : "Unable to retrieve your location. Please enter your address manually.";
+                toast.error(message, { id: toastId });
+                setLocatingRenter(false);
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+        );
     };
 
     const handleRent = async (e) => {
@@ -364,16 +406,33 @@ const ProductDetails = () => {
 
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400 ml-1">Delivery Address</label>
-                                            <div className="relative">
-                                                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-                                                <input
-                                                    type="text"
-                                                    placeholder="Where will you use this?"
-                                                    className="input-modern pl-11 text-sm bg-zinc-50 dark:bg-zinc-950 border-zinc-100 dark:border-zinc-800"
-                                                    value={renterAddress}
-                                                    onChange={(e) => setRenterAddress(e.target.value)}
-                                                />
+                                            <div className="flex gap-3">
+                                                <div className="relative flex-1">
+                                                    <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Where should the item be delivered?"
+                                                        className="input-modern pl-11 text-sm bg-zinc-50 dark:bg-zinc-950 border-zinc-100 dark:border-zinc-800"
+                                                        value={renterAddress}
+                                                        onChange={(e) => setRenterAddress(e.target.value)}
+                                                    />
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleGetRenterLocation}
+                                                    disabled={locatingRenter}
+                                                    title="Use my current location"
+                                                    aria-label="Use my current location"
+                                                    className="btn-secondary px-4 shrink-0"
+                                                >
+                                                    {locatingRenter
+                                                        ? <Loader2 className="w-5 h-5 animate-spin" />
+                                                        : <Navigation className="w-5 h-5" />}
+                                                </button>
                                             </div>
+                                            <p className="text-xs text-zinc-400 font-medium ml-1">
+                                                Use your current location or enter the delivery address manually.
+                                            </p>
                                         </div>
                                     </div>
 
