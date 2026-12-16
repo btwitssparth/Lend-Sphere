@@ -8,11 +8,13 @@ import {
     Info, Plus
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { reverseGeocode } from '../utils/reverseGeocode';
 
 const AddProduct = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [previews, setPreviews] = useState([]); 
+    const [locating, setLocating] = useState(false);
     
     const [formData, setFormData] = useState({
         name: '',
@@ -63,22 +65,38 @@ const AddProduct = () => {
             toast.error("Geolocation is not supported by your browser");
             return;
         }
-        
+        if (locating) return;
+
+        setLocating(true);
         const toastId = toast.loading("Getting your location...");
-        
+
         navigator.geolocation.getCurrentPosition(
-            (position) => {
-                setFormData({
-                    ...formData,
-                    latitude: position.coords.latitude,
-                    longitude: position.coords.longitude,
-                    location: "Current Location" 
-                });
-                toast.success("Location updated!", { id: toastId });
+            async (position) => {
+                const { latitude, longitude } = position.coords;
+
+                // Save the coordinates right away (used for the map / $near search)
+                setFormData((prev) => ({ ...prev, latitude, longitude }));
+
+                // Turn the coordinates into a readable name, e.g. "Bandra West, Mumbai, Maharashtra"
+                const placeName = await reverseGeocode(latitude, longitude);
+
+                if (placeName) {
+                    setFormData((prev) => ({ ...prev, location: placeName }));
+                    toast.success(`Location set: ${placeName}`, { id: toastId });
+                } else {
+                    // Coordinates are saved, but the user must type the name themselves
+                    toast.error(
+                        "Got your coordinates but couldn't find the place name. Please type it in.",
+                        { id: toastId }
+                    );
+                }
+                setLocating(false);
             },
             () => {
                 toast.error("Unable to retrieve location. Please check permissions.", { id: toastId });
-            }
+                setLocating(false);
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
         );
     };
 
@@ -315,9 +333,11 @@ const AddProduct = () => {
                                         <button 
                                             type="button" 
                                             onClick={handleGetLocation}
+                                            disabled={locating}
+                                            title="Use my current location"
                                             className="btn-secondary px-4 shrink-0"
                                         >
-                                            <Navigation className="w-5 h-5" />
+                                            {locating ? <Loader2 className="w-5 h-5 animate-spin" /> : <Navigation className="w-5 h-5" />}
                                         </button>
                                     </div>
                                 </div>
