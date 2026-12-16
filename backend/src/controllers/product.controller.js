@@ -2,7 +2,44 @@ import {asyncHandler} from '../utils/asynchandler.js'
 import { ApiError } from '../utils/ApiError.js'
 import { ApiResponse } from '../utils/ApiResponse.js'
 import { Product } from '../models/Product.model.js'
+import { Review } from '../models/Review.model.js'
 import {uploadOnCloudinary} from '../utils/Cloudinary.js'
+
+// Attach genuine review statistics to product lists.
+const attachReviewStats = async (products) => {
+    if (!products.length) return [];
+
+    const productIds = products.map(product => product._id);
+    const stats = await Review.aggregate([
+        { $match: { product: { $in: productIds } } },
+        {
+            $group: {
+                _id: '$product',
+                averageRating: { $avg: '$rating' },
+                totalReviews: { $sum: 1 }
+            }
+        }
+    ]);
+
+    const statsByProductId = new Map(
+        stats.map(stat => [
+            stat._id.toString(),
+            {
+                averageRating: Number(stat.averageRating.toFixed(1)),
+                totalReviews: stat.totalReviews
+            }
+        ])
+    );
+
+    return products.map(product => ({
+        ...product.toObject(),
+        ...(statsByProductId.get(product._id.toString()) || {
+            averageRating: 0,
+            totalReviews: 0
+        })
+    }));
+};
+
 
 // 1. Add a new product
 const addProduct = asyncHandler(async(req, res) => {
@@ -76,7 +113,8 @@ const getAllProducts = asyncHandler(async(req,res)=>{
     }
 
     const products = await Product.find(filter).sort(lat && lng ? {} : {createdAt: -1});
-    return res.status(200).json(new ApiResponse(200, products, "Product Fetched Successfully"));
+    const productsWithReviewStats = await attachReviewStats(products);
+    return res.status(200).json(new ApiResponse(200, productsWithReviewStats, "Product Fetched Successfully"));
 });
 
 // 3. Get Single Product
@@ -150,7 +188,8 @@ const deleteProduct = asyncHandler(async(req,res)=>{
 const getMyListings = asyncHandler(async(req, res) => {
     // Find all products where the owner is the currently logged-in user
     const products = await Product.find({ owner: req.user._id }).sort({ createdAt: -1 });
-    return res.status(200).json(new ApiResponse(200, products, "My listings fetched successfully"));
+    const productsWithReviewStats = await attachReviewStats(products);
+    return res.status(200).json(new ApiResponse(200, productsWithReviewStats, "My listings fetched successfully"));
 });
 
 // 🔥 Make sure getMyListings is exported here
