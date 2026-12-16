@@ -242,7 +242,14 @@ const Home = () => {
                                                 </span>
                                                 <div className="flex items-center gap-1 text-amber-500 ml-auto">
                                                     <Star className="w-3 h-3 fill-current" />
-                                                    <span className="text-xs font-black">4.9</span>
+                                                    <span className="text-xs font-black">
+                                                        {product.totalReviews > 0 ? Number(product.averageRating).toFixed(1) : 'New'}
+                                                    </span>
+                                                    {product.totalReviews > 0 && (
+                                                        <span className="text-[10px] font-semibold text-zinc-400">
+                                                            ({product.totalReviews})
+                                                        </span>
+                                                    )}
                                                 </div>
                                             </div>
                                             <h3 className="font-bold text-lg text-zinc-900 dark:text-zinc-50 tracking-tight leading-tight mb-2 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
